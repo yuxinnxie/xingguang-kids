@@ -18,18 +18,23 @@ button{margin-top:14px;width:100%;font-size:19px;padding:12px;border:0;border-ra
 <input id="p" type="password" inputmode="numeric" autocomplete="current-password" required>
 <button>进入</button><div id="msg" role="alert"></div></form>
 <script>
-const SALT="b9mXpyfrig4YYZuZvEB1OA==";
+async function cachedFetch(url){let c=null;try{c=await caches.open('xg-v1')}catch(_){}
+let r=c&&await c.match(url);if(!r){r=await fetch(url);if(!r.ok)throw new Error('HTTP '+r.status);if(c)await c.put(url,r.clone()).catch(()=>{});}
+return new Uint8Array(await r.arrayBuffer());}
+async function dropOld(part,keep){try{const c=await caches.open('xg-v1');for(const k of await c.keys()){const u=new URL(k.url);if(u.pathname.includes(part)&&!keep.some(x=>u.href.endsWith(x)))await c.delete(k);}}catch(_){}}
+const SALT="QC75k86YiwdRJy+fAU+y0g==";
 const b64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 async function open(pw){
   const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveKey']);
   const key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:b64(SALT),iterations:310000,hash:'SHA-256'},base,{name:'AES-GCM',length:256},true,['decrypt']);
-  const buf=new Uint8Array(await (await fetch('app.bin?v=abec8b429a')).arrayBuffer());
+  const buf=await cachedFetch('app.bin?v=ce87ceace3');
   let html;
   try{html=new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:buf.slice(0,12)},key,buf.slice(12)));}
   catch(e){throw new Error('bad password');}
   const raw=new Uint8Array(await crypto.subtle.exportKey('raw',key));
   sessionStorage.setItem('xg_k',btoa(String.fromCharCode(...raw)));  // lets the app page decrypt audio.bin
   try{localStorage.setItem('xg_pw',pw)}catch(e){}
+  dropOld('app.bin',['app.bin?v=ce87ceace3']);
   document.open();document.write(html);document.close();
 }
 const msg=document.getElementById('msg');
